@@ -383,6 +383,25 @@ def bundled_geoagent_wheel() -> Optional[str]:
     return None
 
 
+def bundled_geoagent_mismatch() -> Optional[str]:
+    """Return why the installed GeoAgent differs from the bundled wheel, if it does.
+
+    A client zip ships its GeoAgent as a wheel, but once any GeoAgent is
+    installed it counts as present, so updating the plugin never reached the
+    agent core. Comparing versions makes an update show up as a missing
+    dependency, which the normal install flow then replaces.
+    """
+    wheel = bundled_geoagent_wheel()
+    if wheel is None:
+        return None
+    parts = os.path.basename(wheel).split("-")
+    bundled = parts[1] if len(parts) > 2 else None
+    installed = _dependency_version("geoagent")
+    if bundled is None or installed is None or installed == bundled:
+        return None
+    return f"GeoAgent {installed} is installed, this plugin ships {bundled}"
+
+
 def packages_for_group(group_name: str = "Core Providers") -> List[Tuple[str, str]]:
     """Return dependency specs for one named group.
 
@@ -421,9 +440,14 @@ def check_dependencies(group_name: str = "Core Providers") -> List[Dict]:
             "error": None,
         }
         discoverable, error = _dependency_discoverable(import_name)
+        if discoverable and import_name == "geoagent":
+            error = bundled_geoagent_mismatch()
+            discoverable = error is None
         if discoverable:
             info["installed"] = True
-            info["version"] = _dependency_version(pip_name) or "installed"
+            # The geoagent spec may be a wheel path, so look it up by name.
+            dist = "geoagent" if import_name == "geoagent" else pip_name
+            info["version"] = _dependency_version(dist) or "installed"
         else:
             info["error"] = error
         results.append(info)
@@ -442,9 +466,12 @@ def all_dependencies_met() -> bool:
         True if core dependencies are discoverable on ``sys.path``.
     """
     ensure_venv_packages_available()
-    return all(
-        _dependency_discoverable(import_name)[0]
-        for import_name, _ in CORE_RUNTIME_PACKAGES
+    return (
+        all(
+            _dependency_discoverable(import_name)[0]
+            for import_name, _ in CORE_RUNTIME_PACKAGES
+        )
+        and bundled_geoagent_mismatch() is None
     )
 
 
