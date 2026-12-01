@@ -167,7 +167,9 @@ def resolve_model(config: GeoAgentConfig | None = None, **overrides: Any) -> Any
             client_args=dict(cfg.client_args) or None,
             model_id=model_id,
             max_tokens=int(max_tokens),
-            params={"temperature": cfg.temperature},
+            # No sampling params: Anthropic API 2026-10-21 (strands' default)
+            # rejects temperature/top_p/top_k for every model.
+            params={},
         )
 
     if provider == "gemini":
