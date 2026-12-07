@@ -40,6 +40,7 @@ def test_local_servers_report_unknown_output_limit(provider):
 
 
 def test_anthropic_auto_uses_model_maximum(monkeypatch):
+    pytest.importorskip("strands.models.anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     monkeypatch.setattr(
         "geoagent.core.model.max_output_tokens", lambda provider, model: 128_000
@@ -49,6 +50,7 @@ def test_anthropic_auto_uses_model_maximum(monkeypatch):
 
 
 def test_anthropic_explicit_max_tokens_wins(monkeypatch):
+    pytest.importorskip("strands.models.anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     model = resolve_model(
         GeoAgentConfig(provider="anthropic", model="claude-x", max_tokens=4096)
@@ -57,6 +59,7 @@ def test_anthropic_explicit_max_tokens_wins(monkeypatch):
 
 
 def test_anthropic_unknown_limit_fails_fast(monkeypatch):
+    pytest.importorskip("strands.models.anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     monkeypatch.setattr(
         "geoagent.core.model.max_output_tokens", lambda provider, model: None
