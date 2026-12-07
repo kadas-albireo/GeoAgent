@@ -37,25 +37,41 @@ else
   ok "symlinked $target"
 fi
 
-# 2. Editable geoagent for KADAS' Python 3.13 ---------------------------------
-echo "[2/3] geoagent package (KADAS bundles Python 3.13)"
-VENV="$HOME/.open_geoagent/venv_py3.13"
-# Inspect the 3.13 site-packages directly rather than running $VENV/bin/python:
-# uv leaves that symlink pointing at the *system* interpreter (often 3.10), so it
-# reads lib/python3.10/site-packages and would report a false negative. KADAS never
-# uses that symlink -- it runs its own bundled 3.13 and only prepends this directory.
-SITE="$VENV/lib/python3.13/site-packages"
-if [ -d "$SITE" ]; then
-  printf '%s\n' "$REPO_ROOT" > "$SITE/_geoagent_dev.pth"
-  ok "editable .pth -> $REPO_ROOT"
-  if [ -d "$SITE/strands" ]; then
-    ok "strands present in $SITE"
-  else
-    warn "strands missing; install deps from KADAS: Settings -> Dependencies"
+# 2. Editable geoagent for KADAS' embedded Python -----------------------------
+# The plugin uses ~/.open_geoagent/venv_pyX.Y matching KADAS' embedded Python,
+# which varies by build (3.13 for older vcpkg trees, 3.12 for current ones), so
+# handle every venv present.
+echo "[2/3] geoagent package (every ~/.open_geoagent/venv_py3.X)"
+found=0
+for VENV in "$HOME"/.open_geoagent/venv_py3.*; do
+  [ -d "$VENV" ] || continue
+  found=1
+  ver="${VENV##*venv_py}"
+  # Inspect site-packages directly rather than running $VENV/bin/python: uv can
+  # leave that symlink pointing at the *system* interpreter, which reads the
+  # wrong site-packages. KADAS never uses it; it only prepends this directory.
+  SITE="$VENV/lib/python$ver/site-packages"
+  if [ ! -d "$SITE" ]; then
+    warn "$SITE missing; skipping"
+    continue
   fi
-else
-  warn "$SITE missing. Start KADAS and run GeoAgent Settings -> Dependencies once,"
-  warn "then re-run this script to make the install editable."
+  printf '%s\n' "$REPO_ROOT" > "$SITE/_geoagent_dev.pth"
+  ok "py$ver: editable .pth -> $REPO_ROOT"
+  # A regular (non-editable) install sits ahead of .pth entries on sys.path and
+  # shadows the working tree.
+  if [ -d "$SITE/geoagent" ]; then
+    warn "py$ver: a non-editable geoagent in $SITE shadows the working tree. Fix:"
+    warn "  $HOME/.open_geoagent/uv/uv pip install --python $VENV/bin/python --no-deps -e $REPO_ROOT"
+  fi
+  if [ -d "$SITE/strands" ]; then
+    ok "py$ver: strands present"
+  else
+    warn "py$ver: strands missing; install deps from KADAS: Settings -> Dependencies"
+  fi
+done
+if [ "$found" -eq 0 ]; then
+  warn "no ~/.open_geoagent/venv_py3.* found. Start KADAS and run GeoAgent"
+  warn "Settings -> Dependencies once, then re-run this script."
 fi
 
 # 3. DTM ----------------------------------------------------------------------

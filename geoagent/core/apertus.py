@@ -29,6 +29,10 @@ class ApertusModel(OpenAIModel):
 
     def format_request(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         request = super().format_request(*args, **kwargs)
+        # PublicAI's vLLM rejects an empty tool list (HTTP 400 validation error),
+        # e.g. from the Settings connectivity test. Verified 2026-11-24.
+        if not request.get("tools"):
+            request.pop("tools", None)
         for message in request["messages"]:
             for call in message.get("tool_calls") or ():
                 function = call["function"]

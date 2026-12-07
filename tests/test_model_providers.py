@@ -752,3 +752,34 @@ def test_openai_codex_reports_openai_version_requirement(monkeypatch) -> None:
 
     with pytest.raises(ImportError, match=r"requires the openai package"):
         resolve_model(GeoAgentConfig(provider="openai-codex", model="gpt-5.5"))
+
+
+def test_anthropic_model_sends_no_sampling_params() -> None:
+    """Anthropic API 2026-10-21 rejects temperature; the request must omit it."""
+    pytest.importorskip("strands.models.anthropic")
+    cfg = GeoAgentConfig(
+        provider="anthropic",
+        model="claude-sonnet-4-6",
+        max_tokens=1024,
+        temperature=0.0,
+        client_args={"api_key": "test-key"},
+    )
+
+    model = resolve_model(cfg)
+
+    # Raises ValueError in strands if a sampling param reaches a current API version.
+    assert "temperature" not in model._format_request_params().get("extra_body", {})
+
+
+def test_apertus_omits_empty_tool_list(monkeypatch) -> None:
+    """PublicAI's vLLM rejects ``tools: []``, so a tool-less request omits the key."""
+    pytest.importorskip("strands.models.openai")
+    # Earlier tests may have cached geoagent.core.apertus against a fake OpenAIModel.
+    monkeypatch.delitem(sys.modules, "geoagent.core.apertus", raising=False)
+    from geoagent.core.apertus import ApertusModel
+
+    model = ApertusModel(client_args={"api_key": "k"}, model_id="m")
+
+    request = model.format_request([{"role": "user", "content": [{"text": "hi"}]}])
+
+    assert "tools" not in request
