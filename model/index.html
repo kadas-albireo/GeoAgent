@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -33,10 +33,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1368,6 +1368,13 @@
         <span class="k">else</span> <span class="n">GeoAgentConfig</span><span class="p">(</span><span class="o">**</span><span class="n">overrides</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">provider</span><span class="p">:</span> <span class="n">ProviderName</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">provider</span>
+    <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># "Auto" means the model's own output maximum when it is known. A high</span>
+        <span class="c1"># max_tokens costs nothing extra: providers bill and rate-limit the tokens</span>
+        <span class="c1"># actually generated. Unknown models keep the provider default.</span>
+        <span class="n">cfg</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span>
+            <span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"max_tokens"</span><span class="p">:</span> <span class="n">max_output_tokens</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model</span><span class="p">)}</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"bedrock"</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">strands.models.bedrock</span><span class="w"> </span><span class="kn">import</span> <span class="n">BedrockModel</span>
 
@@ -1394,7 +1401,20 @@
         <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"openai-codex"</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">strands.models.openai_responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAIResponsesModel</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">strands.models.openai_responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAIResponsesModel</span>
+        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+                <span class="s2">"The openai-codex provider could not import the OpenAI Responses "</span>
+                <span class="s2">"API model from strands. This usually means the installed openai "</span>
+                <span class="s2">"package is too old, because the Responses API requires the "</span>
+                <span class="s2">"openai package version 2.0 or newer. Upgrade with `pip install "</span>
+                <span class="s2">"-U 'GeoAgent[openai]'` (or `pip install -U 'openai&gt;=2'`) and "</span>
+                <span class="s2">"restart QGIS or your Python session. To stay on openai 1.x, "</span>
+                <span class="s2">"switch the provider to 'openai', which uses the Chat Completions "</span>
+                <span class="s2">"API instead. If openai 2.x is already installed, the original "</span>
+                <span class="sa">f</span><span class="s2">"error below has the real cause. Original error: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
 
         <span class="n">model_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENAI_CODEX_MODEL"</span><span class="p">,</span> <span class="s2">"gpt-5.5"</span><span class="p">)</span>
         <span class="n">client_args</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">client_args</span><span class="p">)</span>
@@ -1439,15 +1459,20 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">strands.models.anthropic</span><span class="w"> </span><span class="kn">import</span> <span class="n">AnthropicModel</span>
 
         <span class="n">model_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ANTHROPIC_MODEL"</span><span class="p">,</span> <span class="s2">"claude-sonnet-4-6"</span><span class="p">)</span>
-        <span class="n">client_args</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">client_args</span><span class="p">)</span>
-        <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">kwargs</span><span class="p">[</span><span class="s2">"max_tokens"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">)</span>
+        <span class="c1"># The Anthropic API requires max_tokens; there is no provider default.</span>
+        <span class="n">max_tokens</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span> <span class="ow">or</span> <span class="n">max_output_tokens</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span> <span class="n">model_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">max_tokens</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Unknown output limit for Anthropic model </span><span class="si">{</span><span class="n">model_id</span><span class="si">!r}</span><span class="s2">: "</span>
+                <span class="s2">"set Max tokens in Settings."</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">AnthropicModel</span><span class="p">(</span>
-            <span class="n">client_args</span><span class="o">=</span><span class="n">client_args</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">client_args</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">client_args</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span>
-            <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"temperature"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">temperature</span><span class="p">},</span>
-            <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+            <span class="n">max_tokens</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">max_tokens</span><span class="p">),</span>
+            <span class="c1"># No sampling params: Anthropic API 2026-10-21 (strands' default)</span>
+            <span class="c1"># rejects temperature/top_p/top_k for every model.</span>
+            <span class="n">params</span><span class="o">=</span><span class="p">{},</span>
         <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"gemini"</span><span class="p">:</span>
@@ -1586,9 +1611,98 @@
             <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
         <span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"vllm"</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">strands_vllm</span><span class="w"> </span><span class="kn">import</span> <span class="n">VLLMModel</span>
+    <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"apertus"</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">geoagent.core.apertus</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_BASE_URL</span><span class="p">,</span> <span class="n">DEFAULT_MODEL</span><span class="p">,</span> <span class="n">ApertusModel</span>
 
+        <span class="n">model_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"APERTUS_MODEL"</span><span class="p">,</span> <span class="n">DEFAULT_MODEL</span><span class="p">)</span>
+        <span class="n">client_args</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">client_args</span><span class="p">)</span>
+        <span class="n">api_key</span> <span class="o">=</span> <span class="n">client_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api_key"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"APERTUS_API_KEY"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">api_key</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Apertus provider requires an API key. Set APERTUS_API_KEY "</span>
+                <span class="s2">"or pass client_args={'api_key': ...}."</span>
+            <span class="p">)</span>
+        <span class="n">client_args</span><span class="p">[</span><span class="s2">"api_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">api_key</span>
+        <span class="n">client_args</span><span class="p">[</span><span class="s2">"base_url"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">client_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_url"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">cfg</span><span class="o">.</span><span class="n">apertus_base_url</span>
+            <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"APERTUS_BASE_URL"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">DEFAULT_BASE_URL</span>
+        <span class="p">)</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"temperature"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">temperature</span><span class="p">}</span>
+        <span class="n">params</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_token_param</span><span class="p">(</span><span class="s2">"max_tokens"</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">ApertusModel</span><span class="p">(</span><span class="n">client_args</span><span class="o">=</span><span class="n">client_args</span><span class="p">,</span> <span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"requesty"</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">strands.models.openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAIModel</span>
+
+        <span class="n">model_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"REQUESTY_MODEL"</span><span class="p">,</span> <span class="s2">"openai/gpt-4o-mini"</span><span class="p">)</span>
+        <span class="n">client_args</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">client_args</span><span class="p">)</span>
+        <span class="n">api_key</span> <span class="o">=</span> <span class="n">client_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api_key"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"REQUESTY_API_KEY"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">api_key</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Requesty provider requires an API key. Set REQUESTY_API_KEY "</span>
+                <span class="s2">"or pass client_args={'api_key': ...}."</span>
+            <span class="p">)</span>
+        <span class="n">client_args</span><span class="p">[</span><span class="s2">"api_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">api_key</span>
+        <span class="n">base_url</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">client_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_url"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">cfg</span><span class="o">.</span><span class="n">requesty_base_url</span>
+            <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"REQUESTY_BASE_URL"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="s2">"https://router.requesty.ai/v1"</span>
+        <span class="p">)</span>
+        <span class="n">client_args</span><span class="p">[</span><span class="s2">"base_url"</span><span class="p">]</span> <span class="o">=</span> <span class="n">base_url</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="n">_token_param</span><span class="p">(</span><span class="s2">"max_tokens"</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_model_uses_default_temperature_only</span><span class="p">(</span><span class="n">model_id</span><span class="p">):</span>
+            <span class="n">params</span><span class="p">[</span><span class="s2">"temperature"</span><span class="p">]</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">temperature</span>
+        <span class="k">return</span> <span class="n">OpenAIModel</span><span class="p">(</span>
+            <span class="n">client_args</span><span class="o">=</span><span class="n">client_args</span><span class="p">,</span>
+            <span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span>
+            <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"openai-compatible"</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">strands.models.openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAIModel</span>
+
+        <span class="n">client_args</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">client_args</span><span class="p">)</span>
+        <span class="n">base_url</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">client_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_url"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">cfg</span><span class="o">.</span><span class="n">openai_compatible_base_url</span>
+            <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENAI_COMPATIBLE_BASE_URL"</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">base_url</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The openai-compatible provider requires the base URL of an "</span>
+                <span class="s2">"OpenAI-compatible server, for example http://localhost:8000/v1. "</span>
+                <span class="s2">"Set OPENAI_COMPATIBLE_BASE_URL, pass "</span>
+                <span class="s2">"openai_compatible_base_url=..., or configure it in OpenGeoAgent "</span>
+                <span class="s2">"Settings."</span>
+            <span class="p">)</span>
+        <span class="n">model_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENAI_COMPATIBLE_MODEL"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">model_id</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The openai-compatible provider requires a model id, because a "</span>
+                <span class="s2">"generic endpoint has no default. Pass model=..., set "</span>
+                <span class="s2">"OPENAI_COMPATIBLE_MODEL, or configure the model in OpenGeoAgent "</span>
+                <span class="s2">"Settings."</span>
+            <span class="p">)</span>
+        <span class="n">client_args</span><span class="p">[</span><span class="s2">"base_url"</span><span class="p">]</span> <span class="o">=</span> <span class="n">base_url</span>
+        <span class="c1"># Local servers usually ignore the key, but the OpenAI SDK rejects an</span>
+        <span class="c1"># empty one, so fall back to the same placeholder the vLLM path uses.</span>
+        <span class="n">client_args</span><span class="p">[</span><span class="s2">"api_key"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">client_args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api_key"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OPENAI_COMPATIBLE_API_KEY"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="s2">"EMPTY"</span>
+        <span class="p">)</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="n">_token_param</span><span class="p">(</span><span class="s2">"max_tokens"</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_model_uses_default_temperature_only</span><span class="p">(</span><span class="n">model_id</span><span class="p">):</span>
+            <span class="n">params</span><span class="p">[</span><span class="s2">"temperature"</span><span class="p">]</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">temperature</span>
+        <span class="k">return</span> <span class="n">OpenAIModel</span><span class="p">(</span>
+            <span class="n">client_args</span><span class="o">=</span><span class="n">client_args</span><span class="p">,</span>
+            <span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span>
+            <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">provider</span> <span class="o">==</span> <span class="s2">"vllm"</span><span class="p">:</span>
         <span class="n">model_id</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"VLLM_MODEL_ID"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">model_id</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -1607,6 +1721,19 @@
         <span class="p">)</span>
         <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"temperature"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">temperature</span><span class="p">}</span>
         <span class="n">params</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_token_param</span><span class="p">(</span><span class="s2">"max_tokens"</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">strands_vllm</span><span class="w"> </span><span class="kn">import</span> <span class="n">VLLMModel</span>
+        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+            <span class="c1"># strands-vllm pins openai&lt;2.0, so it is not in the default install</span>
+            <span class="c1"># (openai&gt;=2.0 is required). vLLM serves the OpenAI Chat Completions</span>
+            <span class="c1"># API at /v1, so the stock OpenAI model reaches it just as well.</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">strands.models.openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAIModel</span>
+
+            <span class="k">return</span> <span class="n">OpenAIModel</span><span class="p">(</span>
+                <span class="n">client_args</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">client_args</span><span class="p">,</span> <span class="s2">"base_url"</span><span class="p">:</span> <span class="n">base_url</span><span class="p">,</span> <span class="s2">"api_key"</span><span class="p">:</span> <span class="n">api_key</span><span class="p">},</span>
+                <span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span>
+                <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">VLLMModel</span><span class="p">(</span>
             <span class="n">base_url</span><span class="o">=</span><span class="n">base_url</span><span class="p">,</span>
             <span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span>
@@ -1724,15 +1851,122 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.top", "search.highlight", "search.share", "content.code.copy"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.top", "search.highlight", "search.share", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../js/timeago.min.js"></script>
       
         <script src="../js/timeago_mkdocs_material.js"></script>
       
     
-  </body>
+  <script data-mkdocs-jupyter-mathjax="{&quot;url&quot;: &quot;https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js&quot;, &quot;version&quot;: 4}">
+/* Shared by full pages and Material's instant navigation. */
+(() => {
+  const config = JSON.parse(document.currentScript.dataset.mkdocsJupyterMathjax);
+  if (window.mkdocsJupyterMathJax) return;
+
+  let loading;
+  let queue = Promise.resolve();
+  let previous = [];
+
+  const ready = async () => {
+    if (!loading) {
+      loading = (async () => {
+        let math = window.MathJax;
+        if (!math?.typesetPromise) {
+          const url = new URL(config.url, document.baseURI).href;
+          const existing = Array.from(document.scripts).find(script =>
+            script.src && (script.src === url || script.id === 'MathJax-script' ||
+              (/mathjax/i.test(script.src) &&
+               /\/(?:MathJax|latest|(?:tex|mml)(?:-mml)?-(?:chtml|svg))\.js(?:[?#]|$)/i.test(script.src))));
+          if (existing) {
+            if (!math?.startup?.promise) {
+              await new Promise((resolve, reject) => {
+                existing.addEventListener('load', resolve, { once: true });
+                existing.addEventListener('error', reject, { once: true });
+              });
+            }
+          } else {
+            // Keep site macros, delimiters and startup hooks when supplied.
+            const options = math || {};
+            window.MathJax = {
+              ...options,
+              loader: {
+                ...options.loader,
+                load: Array.from(new Set(['ui/safe', ...(options.loader?.load || [])]))
+              },
+              startup: { typeset: false, ...options.startup },
+              tex: {
+                tags: 'ams',
+                useLabelIds: true,
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true,
+                ...options.tex
+              }
+            };
+            await new Promise((resolve, reject) => {
+              const script = document.createElement('script');
+              script.src = config.url;
+              script.id = 'MathJax-script';
+              script.async = true;
+              script.onload = resolve;
+              script.onerror = reject;
+              document.head.appendChild(script);
+            });
+          }
+        }
+        math = window.MathJax;
+        await math.startup.promise;
+        return math;
+      })();
+    }
+    const math = await loading;
+    // A site owner can extend the v3 queue again on each navigation.
+    await math.startup.promise;
+    return math;
+  };
+
+  const unrendered = node => {
+    if (node.matches('mjx-container')) return [];
+    if (!node.querySelector('mjx-container')) return [node];
+    // In v3, scanning generated assistive MathML again produces nested output.
+    return Array.from(node.children).flatMap(unrendered);
+  };
+
+  const refresh = () => {
+    // A separate chain also serializes v3, without changing v4's startup promise.
+    queue = queue.then(async () => {
+      const notebooks = Array.from(document.querySelectorAll('.jupyter-wrapper'));
+      if (!notebooks.length && !previous.length) return;
+      if (notebooks.length === previous.length &&
+          notebooks.every((node, index) => node === previous[index])) return;
+      const math = await ready();
+      if (previous.length) {
+        math.typesetClear(previous);
+        math.texReset();
+      }
+      previous = notebooks.filter(node => node.isConnected);
+      const pending = previous.flatMap(unrendered);
+      if (pending.length) await math.typesetPromise(pending);
+    }).catch(error => console.error('mkdocs-jupyter: MathJax rendering failed', error));
+    return queue;
+  };
+
+  window.mkdocsJupyterMathJax = { refresh };
+  const start = () => {
+    if (typeof document$ !== 'undefined') document$.subscribe(refresh);
+    else refresh();
+  };
+  // Theme bundles and user-provided MathJax scripts can follow notebook content.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else start();
+})();
+
+</script>
+</body>
 </html>
