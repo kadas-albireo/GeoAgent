@@ -767,8 +767,10 @@ def test_anthropic_model_sends_no_sampling_params() -> None:
 
     model = resolve_model(cfg)
 
-    # Raises ValueError in strands if a sampling param reaches a current API version.
-    assert "temperature" not in model._format_request_params().get("extra_body", {})
+    # Public API, stable across the strands versions constraints.txt allows.
+    request = model.format_request([{"role": "user", "content": [{"text": "hi"}]}])
+    assert "temperature" not in request
+    assert "temperature" not in request.get("extra_body", {})
 
 
 def test_apertus_omits_empty_tool_list(monkeypatch) -> None:

@@ -23,9 +23,38 @@ except ImportError:  # pragma: no cover - depends on the host Qt version
 from kadas.kadasgui import KadasPluginInterface
 
 from .kadas_iface_adapter import KadasIfaceAdapter
+from ._kadas_guards import install as install_kadas_guards
 from ._shared import ensure_open_geoagent_importable, has_kadas_annotation_support
 
 PLUGIN_DIR = os.path.dirname(__file__)
+
+# Kept open for the life of the process: faulthandler writes to it on a crash.
+_crash_log = None
+
+
+def _enable_crash_log():
+    """Dump every thread's Python stack to ~/.kadas/geoagent_crash.log on a native crash.
+
+    A native fault (access violation, abort) in a C extension or a KADAS
+    binding closes KADAS without a Python traceback. faulthandler writes the
+    Python stacks first, which names the call that crashed.
+    """
+    global _crash_log
+    if _crash_log is not None:
+        return
+    import datetime
+    import faulthandler
+
+    log_dir = os.environ.get("GEOAGENT_LOG_DIR") or os.path.join(
+        os.path.expanduser("~"), ".kadas"
+    )
+    os.makedirs(log_dir, exist_ok=True)
+    _crash_log = open(  # noqa: SIM115 - must outlive this function
+        os.path.join(log_dir, "geoagent_crash.log"), "a", encoding="utf-8"
+    )
+    _crash_log.write(f"--- KADAS session {datetime.datetime.now().isoformat()}\n")
+    _crash_log.flush()
+    faulthandler.enable(file=_crash_log, all_threads=True)
 
 
 class KadasGeoAgent(QObject):
@@ -38,6 +67,7 @@ class KadasGeoAgent(QObject):
             iface: Interface passed by KADAS; cast to ``KadasPluginInterface``.
         """
         QObject.__init__(self)
+        _enable_crash_log()
 
         # Keep developer-mode run logs inside this plugin checkout's git-ignored
         # ``runs/`` folder instead of the shared ~/.open_geoagent/logs default,
@@ -59,6 +89,10 @@ class KadasGeoAgent(QObject):
         # wrap it so the shared GeoAgent code sees a QGIS-style ``iface``.
         self.kadas_iface = KadasPluginInterface.cast(iface)
         self.iface = KadasIfaceAdapter(self.kadas_iface)
+
+        # Before any tool runs: KADAS C++ calls that crash on a None the
+        # bindings accept get a safe argument instead (see _kadas_guards).
+        install_kadas_guards()
 
         self._chat_dock = None
         self._settings_dock = None

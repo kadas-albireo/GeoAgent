@@ -322,6 +322,17 @@ Catalog & data loading:
 - To measure distance between two loaded features, select them and use
   run_processing_algorithm with native:shortestline.
 
+Avoiding crashes (KADAS closes without an error on these):
+- To restyle a layer, pass a CLONE back: r = lyr.renderer().clone(); ...;
+  lyr.setRenderer(r). Never pass lyr.renderer() itself to setRenderer, and
+  never pass a symbol's own symbol() back to setSymbol.
+- To change the drawing order (e.g. put a basemap under other layers), move
+  the layer tree NODES, never the layers: node = root.findLayer(lyr.id());
+  parent = node.parent(); parent.insertChildNode(index, node.clone());
+  parent.removeChildNode(node). Never re-add a layer.clone() to the tree or
+  remove and re-create layers to reorder them: with WMS/WMTS layers KADAS
+  crashes.
+
 Place search / navigation:
 - To find a place ("Matterhorn", "Basel main station", "Thunplatz, Bern"), call
   search_location (WGS84 coordinates and bbox) or locate_and_zoom (one-shot

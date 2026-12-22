@@ -7,10 +7,12 @@ GEOAGENT_NO_VENV):
 
 - QGIS desktop (default): a virtualenv at ~/.open_geoagent/venv_pyX.Y.
 - KADAS (GEOAGENT_NO_VENV=1): a pip --prefix install into
-  ~/.open_geoagent/prefix-pyX.Y run by the KADAS base interpreter. No venv,
+  ~/.open_geoagent/prefix-pyX.Y-<constraints hash> run by the KADAS base
+  interpreter, pinned by constraints.txt. No venv,
   because locked-down Windows blocks executing a user-profile python.exe.
 
-Either location's site-packages is added to sys.path at runtime.
+The chosen location's site-packages is added to sys.path at runtime; in
+prefix mode a leftover venv is ignored.
 
 All ``subprocess`` calls in this module use list-form argv built from
 internal constants (the resolved Python interpreter, the resolved ``uv``
@@ -19,6 +21,7 @@ binary, fixed flags) and never accept user-supplied input or run with
 document this explicitly for the plugins.qgis.org Bandit scan.
 """
 
+import hashlib
 import importlib
 import importlib.metadata
 import importlib.util
@@ -108,6 +111,11 @@ DEPENDENCY_GROUPS["All"] = _dedupe_packages(
 REQUIRED_PACKAGES = DEPENDENCY_GROUPS["Core Providers"]
 
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".open_geoagent")
+
+# Pinned versions for the KADAS prefix install (install_packages_to_prefix).
+PREFIX_CONSTRAINTS_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "constraints.txt"
+)
 PYTHON_VERSION = f"py{sys.version_info.major}.{sys.version_info.minor}"
 
 
@@ -227,8 +235,17 @@ def prefer_prefix_install() -> bool:
 
 
 def get_prefix_dir() -> str:
-    """Return the user-profile prefix that pip --prefix installs into."""
-    return os.path.join(CACHE_DIR, f"prefix-{PYTHON_VERSION}")
+    """Return the user-profile prefix that pip --prefix installs into.
+
+    The name carries a hash of constraints.txt, so a new pinned set installs
+    into a fresh directory. pip --prefix cannot see what an existing prefix
+    holds and would write over it, leaving stale files and duplicate
+    dist-info behind; on Windows it also cannot replace a .pyd KADAS has
+    loaded. The previous prefix simply drops off sys.path.
+    """
+    with open(PREFIX_CONSTRAINTS_FILE, "rb") as f:
+        tag = hashlib.sha256(f.read()).hexdigest()[:8]
+    return os.path.join(CACHE_DIR, f"prefix-{PYTHON_VERSION}-{tag}")
 
 
 def _prefix_scheme_paths(prefix: str) -> Dict[str, str]:
@@ -287,7 +304,11 @@ def ensure_venv_packages_available() -> bool:
         True if any package location was added, False if none exist yet.
     """
     added = False
-    if venv_exists():
+    # In prefix mode (KADAS) a venv is only a leftover of an older plugin
+    # version. Loading it too mixes two dependency trees in one process: the
+    # prefix wins imports, but the venv's .pth files still run and can load
+    # its native DLLs next to the prefix's newer packages.
+    if venv_exists() and not prefer_prefix_install():
         added = _add_site_dir(get_venv_site_packages()) or added
     added = ensure_prefix_packages_available() or added
     if added:
@@ -1333,6 +1354,10 @@ def install_packages_to_prefix(
         "--upgrade",
         "--disable-pip-version-check",
         "--prefer-binary",
+        # Pinned set (see constraints.txt): --upgrade alone installs whatever
+        # is newest on PyPI, which nobody has tested in KADAS.
+        "--constraint",
+        PREFIX_CONSTRAINTS_FILE,
     ]
     if extra_pip_args:
         cmd += list(extra_pip_args)

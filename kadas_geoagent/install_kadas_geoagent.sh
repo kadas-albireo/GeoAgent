@@ -38,19 +38,17 @@ else
 fi
 
 # 2. Editable geoagent for KADAS' embedded Python -----------------------------
-# The plugin uses ~/.open_geoagent/venv_pyX.Y matching KADAS' embedded Python,
-# which varies by build (3.13 for older vcpkg trees, 3.12 for current ones), so
-# handle every venv present.
-echo "[2/3] geoagent package (every ~/.open_geoagent/venv_py3.X)"
+# KADAS installs dependencies with pip --prefix into ~/.open_geoagent/prefix-pyX.Y
+# (X.Y = KADAS' embedded Python, which varies by build) and ignores any venv, so
+# handle every prefix present.
+echo "[2/3] geoagent package (every ~/.open_geoagent/prefix-py3.X)"
 found=0
-for VENV in "$HOME"/.open_geoagent/venv_py3.*; do
-  [ -d "$VENV" ] || continue
+for PREFIX in "$HOME"/.open_geoagent/prefix-py3.*; do
+  [ -d "$PREFIX" ] || continue
   found=1
-  ver="${VENV##*venv_py}"
-  # Inspect site-packages directly rather than running $VENV/bin/python: uv can
-  # leave that symlink pointing at the *system* interpreter, which reads the
-  # wrong site-packages. KADAS never uses it; it only prepends this directory.
-  SITE="$VENV/lib/python$ver/site-packages"
+  ver="${PREFIX##*prefix-py}"
+  ver="${ver%%-*}"  # prefix-py3.12-<constraints hash> -> 3.12
+  SITE="$PREFIX/lib/python$ver/site-packages"
   if [ ! -d "$SITE" ]; then
     warn "$SITE missing; skipping"
     continue
@@ -60,8 +58,8 @@ for VENV in "$HOME"/.open_geoagent/venv_py3.*; do
   # A regular (non-editable) install sits ahead of .pth entries on sys.path and
   # shadows the working tree.
   if [ -d "$SITE/geoagent" ]; then
-    warn "py$ver: a non-editable geoagent in $SITE shadows the working tree. Fix:"
-    warn "  $HOME/.open_geoagent/uv/uv pip install --python $VENV/bin/python --no-deps -e $REPO_ROOT"
+    warn "py$ver: a non-editable geoagent in $SITE shadows the working tree."
+    warn "  Remove $SITE/geoagent and $SITE/geoagent-*.dist-info to use the working tree."
   fi
   if [ -d "$SITE/strands" ]; then
     ok "py$ver: strands present"
@@ -70,7 +68,7 @@ for VENV in "$HOME"/.open_geoagent/venv_py3.*; do
   fi
 done
 if [ "$found" -eq 0 ]; then
-  warn "no ~/.open_geoagent/venv_py3.* found. Start KADAS and run GeoAgent"
+  warn "no ~/.open_geoagent/prefix-py3.* found. Start KADAS and run GeoAgent"
   warn "Settings -> Dependencies once, then re-run this script."
 fi
 
