@@ -25,6 +25,7 @@ from kadas.kadasgui import KadasPluginInterface
 from .kadas_iface_adapter import KadasIfaceAdapter
 from ._kadas_guards import install as install_kadas_guards
 from ._shared import ensure_open_geoagent_importable, has_kadas_annotation_support
+from ._truststore_guard import share_injected_truststore
 
 PLUGIN_DIR = os.path.dirname(__file__)
 
@@ -68,6 +69,8 @@ class KadasGeoAgent(QObject):
         """
         QObject.__init__(self)
         _enable_crash_log()
+        # Before any provider client is imported (see _truststore_guard).
+        share_injected_truststore()
 
         # Keep developer-mode run logs inside this plugin checkout's git-ignored
         # ``runs/`` folder instead of the shared ~/.open_geoagent/logs default,

@@ -1292,6 +1292,41 @@ def install_packages(
     return False, f"pip install failed:\n{error_output}"
 
 
+def _add_pip_certifi_fallback(base_python: str, env: dict, kwargs: dict) -> None:
+    """Let pip start when the base interpreter has lost its ``certifi``.
+
+    Plugin 0.3.2 let pip uninstall ``certifi`` from KADAS' own site-packages.
+    KADAS' ``pip_system_certs`` then fails half-way at start-up and leaves pip
+    unable to import, so the user could never install a fixed version. pip
+    vendors its own certifi; a copy of it on PYTHONPATH is enough. *env* is
+    changed in place, and only when ``certifi`` is missing.
+    """
+    probe = subprocess.run(  # nosec B603
+        [
+            base_python,
+            "-c",
+            "import importlib.util, os; "
+            "missing = importlib.util.find_spec('certifi') is None; "
+            "pip = importlib.util.find_spec('pip'); "
+            "print(os.path.dirname(pip.origin) if missing and pip else '')",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+        **kwargs,
+    )
+    lines = (probe.stdout or "").strip().splitlines()
+    if probe.returncode != 0 or not lines:
+        return
+    source = os.path.join(lines[-1], "_vendor", "certifi")
+    if not os.path.isdir(source):
+        return
+    support_dir = os.path.join(CACHE_DIR, "pip-support")
+    shutil.copytree(source, os.path.join(support_dir, "certifi"), dirs_exist_ok=True)
+    env["PYTHONPATH"] = support_dir
+
+
 def install_packages_to_prefix(
     prefix_dir: str,
     packages: List[str],
@@ -1323,6 +1358,7 @@ def install_packages_to_prefix(
 
     env = _get_clean_env()
     kwargs = _get_subprocess_kwargs()
+    _add_pip_certifi_fallback(base_python, env, kwargs)
 
     # The base interpreter must expose pip. KADAS/QGIS builds normally bundle
     # it; if not, there is no way to install without a venv, so fail clearly.
@@ -1351,6 +1387,10 @@ def install_packages_to_prefix(
         "install",
         "--prefix",
         prefix_dir,
+        # Without this, pip uninstalls KADAS' own copy of every package it
+        # upgrades: that breaks KADAS where its folder is writable, and fails
+        # with "Access is denied" where it is not (Program Files).
+        "--ignore-installed",
         "--upgrade",
         "--disable-pip-version-check",
         "--prefer-binary",
